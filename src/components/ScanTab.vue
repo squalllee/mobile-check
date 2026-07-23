@@ -5,7 +5,6 @@ import { useSessionStore } from '@/stores/session'
 
 const session = useSessionStore()
 
-const manualCode = ref('')
 const scanning = ref(true)
 const matched = ref(null)
 const alreadyDone = ref(false)
@@ -41,12 +40,6 @@ function onCameraError(err) {
   cameraError.value = `相機無法使用：${err.name || err.message || err}`
 }
 
-function submitManualCode() {
-  const code = manualCode.value.trim()
-  if (!code) return
-  lookup(code)
-}
-
 function onPhotoChange(event) {
   const file = event.target.files[0]
   if (!file) return
@@ -72,7 +65,6 @@ async function confirmCheck() {
 function resetScan() {
   matched.value = null
   alreadyDone.value = false
-  manualCode.value = ''
   photoFile.value = null
   photoPreview.value = ''
   scanning.value = true
@@ -96,12 +88,6 @@ function cancelMatch() {
       </div>
       <p v-if="cameraError" class="error">{{ cameraError }}</p>
       <p v-if="notFoundCode" class="error">查無相符資料：{{ notFoundCode }}</p>
-
-      <div class="manual-input">
-        <p class="hint">相機無法使用時，可手動輸入工具編號</p>
-        <input v-model="manualCode" type="text" placeholder="工具編號" @keyup.enter="submitManualCode" />
-        <button type="button" class="secondary" @click="submitManualCode">查詢</button>
-      </div>
     </div>
 
     <div v-else class="card">
@@ -153,19 +139,6 @@ function cancelMatch() {
   overflow: hidden;
   border-radius: 8px;
   background: #000;
-}
-
-.manual-input {
-  margin-top: 16px;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.manual-input input {
-  padding: 12px;
-  border: 1px solid #ccc;
-  border-radius: 8px;
 }
 
 .success {
