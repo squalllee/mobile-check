@@ -46,7 +46,7 @@ export const useSessionStore = defineStore('session', {
         .from('inventory_check_detail')
         .select('*')
         .eq('check_no', checkNo)
-        .ilike('requesting_unit', `%${unit}%`)
+        .eq('requesting_unit', unit)
 
       if (error) throw error
 

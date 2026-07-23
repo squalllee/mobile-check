@@ -1,5 +1,5 @@
 <script setup>
-import { ref, onMounted } from 'vue'
+import { ref, watch, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useSessionStore } from '@/stores/session'
 import { supabase } from '@/lib/supabase'
@@ -11,8 +11,32 @@ const employeeId = ref(session.employeeId)
 const unit = ref(session.unit)
 const checkNo = ref(session.checkNo)
 const headers = ref([])
+const units = ref([])
 const loading = ref(false)
 const error = ref('')
+
+async function loadUnits(newCheckNo) {
+  units.value = []
+  if (!newCheckNo) return
+  const { data, error: fetchError } = await supabase
+    .from('inventory_check_detail')
+    .select('requesting_unit')
+    .eq('check_no', newCheckNo)
+  if (fetchError) {
+    error.value = `讀取單位清單失敗：${fetchError.message}`
+    return
+  }
+  const distinct = [...new Set((data || []).map((d) => d.requesting_unit).filter(Boolean))]
+  distinct.sort((a, b) => a.localeCompare(b, 'zh-Hant'))
+  units.value = distinct
+  if (!units.value.includes(unit.value)) {
+    unit.value = ''
+  }
+}
+
+watch(checkNo, (newCheckNo) => {
+  loadUnits(newCheckNo)
+})
 
 onMounted(async () => {
   const { data, error: fetchError } = await supabase
@@ -26,20 +50,22 @@ onMounted(async () => {
   headers.value = data || []
   if (!checkNo.value && headers.value.length) {
     checkNo.value = headers.value[0].check_no
+  } else if (checkNo.value) {
+    await loadUnits(checkNo.value)
   }
 })
 
 async function startCheck() {
   error.value = ''
-  if (!employeeId.value.trim() || !unit.value.trim() || !checkNo.value) {
-    error.value = '請填寫員工編號、盤點單位，並選擇盤點單號'
+  if (!employeeId.value.trim() || !unit.value || !checkNo.value) {
+    error.value = '請填寫員工編號、盤點單號，並選擇盤點單位'
     return
   }
   loading.value = true
   try {
     await session.startSession({
       employeeId: employeeId.value.trim(),
-      unit: unit.value.trim(),
+      unit: unit.value,
       checkNo: checkNo.value,
     })
     router.push({ name: 'check' })
@@ -55,16 +81,11 @@ async function startCheck() {
   <div class="home">
     <div class="card">
       <h1>工具盤點</h1>
-      <p class="hint">請輸入員工編號與盤點單位，並選擇要盤點的底稿</p>
+      <p class="hint">請輸入員工編號，並選擇要盤點的底稿與單位</p>
 
       <label class="field">
         員工編號
         <input v-model="employeeId" type="text" placeholder="例如：A001" />
-      </label>
-
-      <label class="field">
-        盤點單位
-        <input v-model="unit" type="text" placeholder="例如：電子廠" />
       </label>
 
       <label class="field">
@@ -77,7 +98,16 @@ async function startCheck() {
         </select>
       </label>
 
+      <label class="field">
+        盤點單位
+        <select v-model="unit" :disabled="!checkNo">
+          <option value="" disabled>請選擇盤點單位</option>
+          <option v-for="u in units" :key="u" :value="u">{{ u }}</option>
+        </select>
+      </label>
+
       <p v-if="!headers.length" class="hint">目前沒有可選的盤點單，請先在管理端建立盤點底稿</p>
+      <p v-else-if="checkNo && !units.length" class="hint">這張底稿目前沒有任何需求單位資料</p>
       <p v-if="error" class="error">{{ error }}</p>
 
       <button type="button" :disabled="loading" @click="startCheck">
