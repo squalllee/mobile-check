@@ -85,7 +85,7 @@ async function startCheck() {
 
       <label class="field">
         員工編號
-        <input v-model="employeeId" type="text" placeholder="例如：A001" />
+        <input v-model="employeeId" type="text" placeholder="111888" />
       </label>
 
       <label class="field">
