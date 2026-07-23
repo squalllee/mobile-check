@@ -65,14 +65,17 @@ export const useSessionStore = defineStore('session', {
       const item = this.findByToolCode(toolCode)
       if (!item) throw new Error('查無相符資料')
 
-      const path = `${this.checkNo}/${toolCode}-${Date.now()}.jpg`
+      // 固定路徑 + upsert：同一張底稿同一個工具重複盤點時，新照片會覆蓋舊照片，
+      // 而不是每次都留一個新檔案在 Storage 裡變成孤兒檔案。
+      const path = `${this.checkNo}/${toolCode}.jpg`
       const { error: uploadError } = await supabase.storage
         .from('inventory-photos')
-        .upload(path, photoFile, { contentType: photoFile.type || 'image/jpeg' })
+        .upload(path, photoFile, { contentType: photoFile.type || 'image/jpeg', upsert: true })
       if (uploadError) throw uploadError
 
       const { data: publicUrlData } = supabase.storage.from('inventory-photos').getPublicUrl(path)
-      const photoUrl = publicUrlData.publicUrl
+      // 加時間戳當 query string，避免瀏覽器/CDN 快取到覆蓋前的舊照片
+      const photoUrl = `${publicUrlData.publicUrl}?v=${Date.now()}`
 
       const patch = {
         checker: this.employeeId,
