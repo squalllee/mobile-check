@@ -55,10 +55,17 @@ onMounted(async () => {
   }
 })
 
+const EMPLOYEE_ID_RE = /^(110|111)\d{3}$/
+
 async function startCheck() {
   error.value = ''
-  if (!employeeId.value.trim() || !unit.value || !checkNo.value) {
+  const id = employeeId.value.trim()
+  if (!id || !unit.value || !checkNo.value) {
     error.value = '請填寫員工編號、盤點單號，並選擇盤點單位'
+    return
+  }
+  if (!EMPLOYEE_ID_RE.test(id)) {
+    error.value = '員工編號格式錯誤：需為 6 碼數字，且前三碼須為 110 或 111'
     return
   }
   loading.value = true
@@ -85,7 +92,13 @@ async function startCheck() {
 
       <label class="field">
         員工編號
-        <input v-model="employeeId" type="text" placeholder="111888" />
+        <input
+          v-model="employeeId"
+          type="text"
+          inputmode="numeric"
+          maxlength="6"
+          placeholder="111888"
+        />
       </label>
 
       <label class="field">
