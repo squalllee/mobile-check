@@ -9,9 +9,7 @@ const router = useRouter()
 const session = useSessionStore()
 const activeTab = ref('scan')
 
-function endSession() {
-  if (!confirm('確定要結束這次盤點嗎？')) return
-  session.endSession()
+function goHome() {
   router.push({ name: 'home' })
 }
 </script>
@@ -23,7 +21,7 @@ function endSession() {
         <strong>{{ session.checkNo }}</strong>
         <span class="hint">{{ session.employeeId }} · {{ session.unit }}</span>
       </div>
-      <button type="button" class="secondary" @click="endSession">結束盤點</button>
+      <button type="button" class="secondary" @click="goHome">返回首頁</button>
     </header>
 
     <main class="tab-content">
