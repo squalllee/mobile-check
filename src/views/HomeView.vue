@@ -17,7 +17,7 @@ const error = ref('')
 onMounted(async () => {
   const { data, error: fetchError } = await supabase
     .from('inventory_check_header')
-    .select('check_no, created_at')
+    .select('check_no, name, created_at')
     .order('created_at', { ascending: false })
   if (fetchError) {
     error.value = `讀取盤點單清單失敗：${fetchError.message}`
@@ -72,7 +72,7 @@ async function startCheck() {
         <select v-model="checkNo">
           <option value="" disabled>請選擇盤點單號</option>
           <option v-for="h in headers" :key="h.check_no" :value="h.check_no">
-            {{ h.check_no }}
+            {{ h.name || h.check_no }}
           </option>
         </select>
       </label>
