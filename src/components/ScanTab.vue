@@ -126,6 +126,7 @@ function cancelMatch() {
         拍照確認
         <input type="file" accept="image/*" capture="environment" @change="onPhotoChange" />
       </label>
+      <p class="hint">照片需涵蓋工具儀器標籤</p>
 
       <img v-if="photoPreview" :src="photoPreview" class="preview" alt="拍照預覽" />
 
