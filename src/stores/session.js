@@ -61,27 +61,42 @@ export const useSessionStore = defineStore('session', {
       return this.details.find((d) => d.tool_code === toolCode)
     },
 
-    async confirmCheck(toolCode, photoFile) {
+    async confirmCheck(toolCode, photoFiles) {
       const item = this.findByToolCode(toolCode)
       if (!item) throw new Error('查無相符資料')
+      if (!photoFiles || !photoFiles.length) throw new Error('請至少拍攝一張照片')
 
-      // 固定路徑 + upsert：同一張底稿同一個工具重複盤點時，新照片會覆蓋舊照片，
-      // 而不是每次都留一個新檔案在 Storage 裡變成孤兒檔案。
-      const path = `${this.checkNo}/${toolCode}.jpg`
-      const { error: uploadError } = await supabase.storage
-        .from('inventory-photos')
-        .upload(path, photoFile, { contentType: photoFile.type || 'image/jpeg', upsert: true })
-      if (uploadError) throw uploadError
+      const folder = this.checkNo
+      const prefix = `${toolCode}_`
 
-      const { data: publicUrlData } = supabase.storage.from('inventory-photos').getPublicUrl(path)
-      // 加時間戳當 query string，避免瀏覽器/CDN 快取到覆蓋前的舊照片
-      const photoUrl = `${publicUrlData.publicUrl}?v=${Date.now()}`
+      // 同一張底稿同一個工具重複盤點時，先清掉先前上傳的照片（含舊版單張命名），
+      // 避免張數變少時，Storage 裡留下對不到 DB 紀錄的孤兒檔案。
+      const { data: existingFiles } = await supabase.storage.from('inventory-photos').list(folder)
+      const staleFiles = (existingFiles || [])
+        .filter((f) => f.name.startsWith(prefix) || f.name === `${toolCode}.jpg`)
+        .map((f) => `${folder}/${f.name}`)
+      if (staleFiles.length) {
+        await supabase.storage.from('inventory-photos').remove(staleFiles)
+      }
+
+      const photoUrls = []
+      for (let i = 0; i < photoFiles.length; i++) {
+        const file = photoFiles[i]
+        const path = `${folder}/${prefix}${i + 1}.jpg`
+        const { error: uploadError } = await supabase.storage
+          .from('inventory-photos')
+          .upload(path, file, { contentType: file.type || 'image/jpeg', upsert: true })
+        if (uploadError) throw uploadError
+        const { data: publicUrlData } = supabase.storage.from('inventory-photos').getPublicUrl(path)
+        // 加時間戳當 query string，避免瀏覽器/CDN 快取到覆蓋前的舊照片
+        photoUrls.push(`${publicUrlData.publicUrl}?v=${Date.now()}`)
+      }
 
       const patch = {
         checker: this.employeeId,
         check_date: new Date().toISOString().slice(0, 10),
         check_qty: 1,
-        photo_url: photoUrl,
+        photo_url: JSON.stringify(photoUrls),
       }
 
       const { error: updateError } = await supabase

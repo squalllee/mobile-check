@@ -10,8 +10,7 @@ const matched = ref(null)
 const alreadyDone = ref(false)
 const notFoundCode = ref('')
 const cameraError = ref('')
-const photoFile = ref(null)
-const photoPreview = ref('')
+const photos = ref([]) // { file, previewUrl }
 const confirming = ref(false)
 const confirmError = ref('')
 const successMessage = ref('')
@@ -41,18 +40,33 @@ function onCameraError(err) {
 }
 
 function onPhotoChange(event) {
-  const file = event.target.files[0]
-  if (!file) return
-  photoFile.value = file
-  photoPreview.value = URL.createObjectURL(file)
+  const files = Array.from(event.target.files || [])
+  for (const file of files) {
+    photos.value.push({ file, previewUrl: URL.createObjectURL(file) })
+  }
+  // 清空 input 值，讓使用者可以連續多次觸發拍照/選取
+  event.target.value = ''
+}
+
+function removePhoto(index) {
+  const [removed] = photos.value.splice(index, 1)
+  if (removed) URL.revokeObjectURL(removed.previewUrl)
+}
+
+function clearPhotos() {
+  for (const p of photos.value) URL.revokeObjectURL(p.previewUrl)
+  photos.value = []
 }
 
 async function confirmCheck() {
-  if (!matched.value || !photoFile.value) return
+  if (!matched.value || !photos.value.length) return
   confirming.value = true
   confirmError.value = ''
   try {
-    await session.confirmCheck(matched.value.tool_code, photoFile.value)
+    await session.confirmCheck(
+      matched.value.tool_code,
+      photos.value.map((p) => p.file),
+    )
     successMessage.value = `已確認盤點：${matched.value.name}（${matched.value.tool_code}）`
     resetScan()
   } catch (err) {
@@ -65,15 +79,13 @@ async function confirmCheck() {
 function resetScan() {
   matched.value = null
   alreadyDone.value = false
-  photoFile.value = null
-  photoPreview.value = ''
+  clearPhotos()
   scanning.value = true
 }
 
 function cancelMatch() {
   matched.value = null
-  photoFile.value = null
-  photoPreview.value = ''
+  clearPhotos()
   scanning.value = true
 }
 </script>
@@ -110,17 +122,22 @@ function cancelMatch() {
 
       <label class="field">
         拍照確認
-        <input type="file" accept="image/*" capture="environment" @change="onPhotoChange" />
+        <input type="file" accept="image/*" capture="environment" multiple @change="onPhotoChange" />
       </label>
-      <p class="photo-hint">照片需涵蓋工具儀器標籤</p>
+      <p class="photo-hint">照片需涵蓋工具儀器標籤，可拍攝多張</p>
 
-      <img v-if="photoPreview" :src="photoPreview" class="preview" alt="拍照預覽" />
+      <div v-if="photos.length" class="photo-thumbs">
+        <div v-for="(p, i) in photos" :key="p.previewUrl" class="thumb">
+          <img :src="p.previewUrl" alt="拍照預覽" />
+          <button type="button" class="thumb-remove" aria-label="移除照片" @click="removePhoto(i)">×</button>
+        </div>
+      </div>
 
       <p v-if="confirmError" class="error">{{ confirmError }}</p>
 
       <div class="actions">
         <button type="button" class="secondary" @click="cancelMatch">取消</button>
-        <button type="button" :disabled="!photoFile || confirming" @click="confirmCheck">
+        <button type="button" :disabled="!photos.length || confirming" @click="confirmCheck">
           {{ confirming ? '上傳中…' : '確認盤點' }}
         </button>
       </div>
@@ -178,12 +195,40 @@ function cancelMatch() {
   font-weight: 600;
 }
 
-.preview {
-  width: 100%;
-  max-height: 240px;
-  object-fit: cover;
-  border-radius: 8px;
+.photo-thumbs {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
   margin-bottom: 12px;
+}
+
+.thumb {
+  position: relative;
+  aspect-ratio: 1 / 1;
+  border-radius: 8px;
+  overflow: hidden;
+  background: #eee;
+}
+
+.thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.thumb-remove {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  width: 22px;
+  height: 22px;
+  line-height: 1;
+  border: none;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.6);
+  color: #fff;
+  font-size: 16px;
+  cursor: pointer;
 }
 
 .actions {
