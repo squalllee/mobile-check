@@ -20,12 +20,14 @@ export const useSessionStore = defineStore('session', {
       unit: persisted?.unit || '',
       checkNo: persisted?.checkNo || '',
       details: persisted?.details || [],
+      unitNameByCode: persisted?.unitNameByCode || {},
     }
   },
 
   getters: {
     isActive: (state) => Boolean(state.checkNo),
     checkedCount: (state) => state.details.filter((d) => d.checker && d.check_date).length,
+    unitLabel: (state) => (code) => state.unitNameByCode[code] || code,
   },
 
   actions: {
@@ -37,16 +39,20 @@ export const useSessionStore = defineStore('session', {
           unit: this.unit,
           checkNo: this.checkNo,
           details: this.details,
+          unitNameByCode: this.unitNameByCode,
         }),
       )
     },
 
     async startSession({ employeeId, unit, checkNo }) {
-      const { data, error } = await supabase
-        .from('inventory_check_detail')
-        .select('*')
-        .eq('check_no', checkNo)
-        .eq('requesting_unit', unit)
+      const [{ data, error }, { data: unitRows, error: unitError }] = await Promise.all([
+        supabase
+          .from('inventory_check_detail')
+          .select('*')
+          .eq('check_no', checkNo)
+          .eq('requesting_unit', unit),
+        supabase.from('units').select('unitno, unitname'),
+      ])
 
       if (error) throw error
 
@@ -54,6 +60,9 @@ export const useSessionStore = defineStore('session', {
       this.unit = unit
       this.checkNo = checkNo
       this.details = data || []
+      if (!unitError && unitRows) {
+        this.unitNameByCode = Object.fromEntries(unitRows.map((u) => [u.unitno, u.unitname]))
+      }
       this.persist()
     },
 
@@ -116,6 +125,7 @@ export const useSessionStore = defineStore('session', {
       this.unit = ''
       this.checkNo = ''
       this.details = []
+      this.unitNameByCode = {}
       localStorage.removeItem(STORAGE_KEY)
     },
   },

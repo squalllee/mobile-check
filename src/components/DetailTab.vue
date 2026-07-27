@@ -19,7 +19,7 @@ function isDone(item) {
         <div class="row-main">
           <div class="row-title">{{ item.name }}</div>
           <div class="hint">{{ item.tool_code }} · {{ item.spec }}</div>
-          <div class="hint">{{ item.requesting_unit }}</div>
+          <div class="hint">{{ session.unitLabel(item.requesting_unit) }}</div>
         </div>
         <span class="badge" :class="isDone(item) ? 'done' : 'pending'">
           {{ isDone(item) ? '已盤點' : '未盤點' }}

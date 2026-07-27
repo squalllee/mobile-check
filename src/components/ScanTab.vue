@@ -112,10 +112,12 @@ function cancelMatch() {
         <dd>{{ matched.name }}</dd>
         <dt>工具編號</dt>
         <dd>{{ matched.tool_code }}</dd>
+        <dt>廠牌</dt>
+        <dd>{{ matched.brand }}</dd>
         <dt>規格</dt>
         <dd>{{ matched.spec }}</dd>
         <dt>需求單位</dt>
-        <dd>{{ matched.requesting_unit }}</dd>
+        <dd>{{ session.unitLabel(matched.requesting_unit) }}</dd>
         <dt>單位</dt>
         <dd>{{ matched.unit }}</dd>
       </dl>
