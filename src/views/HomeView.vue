@@ -12,6 +12,7 @@ const unit = ref(session.unit)
 const checkNo = ref(session.checkNo)
 const headers = ref([])
 const units = ref([])
+const unitNameByCode = ref({})
 const loading = ref(false)
 const error = ref('')
 
@@ -34,18 +35,28 @@ async function loadUnits(newCheckNo) {
   }
 }
 
+function unitLabel(code) {
+  return unitNameByCode.value[code] || code
+}
+
 watch(checkNo, (newCheckNo) => {
   loadUnits(newCheckNo)
 })
 
 onMounted(async () => {
-  const { data, error: fetchError } = await supabase
-    .from('inventory_check_header')
-    .select('check_no, name, created_at')
-    .order('created_at', { ascending: false })
+  const [{ data, error: fetchError }, { data: unitRows, error: unitError }] = await Promise.all([
+    supabase
+      .from('inventory_check_header')
+      .select('check_no, name, created_at')
+      .order('created_at', { ascending: false }),
+    supabase.from('units').select('unitno, unitname'),
+  ])
   if (fetchError) {
     error.value = `讀取盤點單清單失敗：${fetchError.message}`
     return
+  }
+  if (!unitError && unitRows) {
+    unitNameByCode.value = Object.fromEntries(unitRows.map((u) => [u.unitno, u.unitname]))
   }
   headers.value = data || []
   if (!checkNo.value && headers.value.length) {
@@ -115,7 +126,7 @@ async function startCheck() {
         盤點單位
         <select v-model="unit" :disabled="!checkNo">
           <option value="" disabled>請選擇盤點單位</option>
-          <option v-for="u in units" :key="u" :value="u">{{ u }}</option>
+          <option v-for="u in units" :key="u" :value="u">{{ unitLabel(u) }}</option>
         </select>
       </label>
 
