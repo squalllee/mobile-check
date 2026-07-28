@@ -1,5 +1,6 @@
 import { defineStore } from 'pinia'
 import { supabase } from '@/lib/supabase'
+import { compressImage } from '@/lib/imageCompress'
 
 const STORAGE_KEY = 'inventory-check-session'
 
@@ -90,7 +91,7 @@ export const useSessionStore = defineStore('session', {
 
       const photoUrls = []
       for (let i = 0; i < photoFiles.length; i++) {
-        const file = photoFiles[i]
+        const file = await compressImage(photoFiles[i])
         const path = `${folder}/${prefix}${i + 1}.jpg`
         const { error: uploadError } = await supabase.storage
           .from('inventory-photos')
