@@ -18,7 +18,7 @@ function goHome() {
   <div class="check-page">
     <header class="topbar">
       <div class="topbar-info">
-        <strong>{{ session.checkNo }}</strong>
+        <strong>{{ session.checkName || session.checkNo }}</strong>
         <span class="hint">{{ session.employeeId }} · {{ session.unitLabel(session.unit) }}</span>
       </div>
       <button type="button" class="secondary" @click="goHome">返回首頁</button>

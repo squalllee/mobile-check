@@ -20,6 +20,7 @@ export const useSessionStore = defineStore('session', {
       employeeId: persisted?.employeeId || '',
       unit: persisted?.unit || '',
       checkNo: persisted?.checkNo || '',
+      checkName: persisted?.checkName || '',
       details: persisted?.details || [],
       unitNameByCode: persisted?.unitNameByCode || {},
     }
@@ -39,13 +40,14 @@ export const useSessionStore = defineStore('session', {
           employeeId: this.employeeId,
           unit: this.unit,
           checkNo: this.checkNo,
+          checkName: this.checkName,
           details: this.details,
           unitNameByCode: this.unitNameByCode,
         }),
       )
     },
 
-    async startSession({ employeeId, unit, checkNo }) {
+    async startSession({ employeeId, unit, checkNo, checkName }) {
       const [{ data, error }, { data: unitRows, error: unitError }] = await Promise.all([
         supabase
           .from('inventory_check_detail')
@@ -60,6 +62,7 @@ export const useSessionStore = defineStore('session', {
       this.employeeId = employeeId
       this.unit = unit
       this.checkNo = checkNo
+      this.checkName = checkName || checkNo
       this.details = data || []
       if (!unitError && unitRows) {
         this.unitNameByCode = Object.fromEntries(unitRows.map((u) => [u.unitno, u.unitname]))
@@ -128,6 +131,7 @@ export const useSessionStore = defineStore('session', {
       this.employeeId = ''
       this.unit = ''
       this.checkNo = ''
+      this.checkName = ''
       this.details = []
       this.unitNameByCode = {}
       localStorage.removeItem(STORAGE_KEY)

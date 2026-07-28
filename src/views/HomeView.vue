@@ -81,10 +81,12 @@ async function startCheck() {
   }
   loading.value = true
   try {
+    const selectedHeader = headers.value.find((h) => h.check_no === checkNo.value)
     await session.startSession({
       employeeId: employeeId.value.trim(),
       unit: unit.value,
       checkNo: checkNo.value,
+      checkName: selectedHeader?.name,
     })
     router.push({ name: 'check' })
   } catch (err) {
