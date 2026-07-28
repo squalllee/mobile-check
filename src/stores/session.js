@@ -89,17 +89,20 @@ export const useSessionStore = defineStore('session', {
         await supabase.storage.from('inventory-photos').remove(staleFiles)
       }
 
+      // 同一個工具重複盤點時，若每次都上傳到同一個檔名，CDN 可能會忽略 query string
+      // 快取到刪除前的舊檔案，導致剛拍的照片還沒生效前先看到上一次的舊照片。
+      // 用時間戳記讓每次上傳的實際路徑都不同，從根本避免快取命中舊檔案。
+      const uploadStamp = Date.now()
       const photoUrls = []
       for (let i = 0; i < photoFiles.length; i++) {
         const file = await compressImage(photoFiles[i])
-        const path = `${folder}/${prefix}${i + 1}.jpg`
+        const path = `${folder}/${prefix}${i + 1}_${uploadStamp}.jpg`
         const { error: uploadError } = await supabase.storage
           .from('inventory-photos')
-          .upload(path, file, { contentType: file.type || 'image/jpeg', upsert: true })
+          .upload(path, file, { contentType: file.type || 'image/jpeg' })
         if (uploadError) throw uploadError
         const { data: publicUrlData } = supabase.storage.from('inventory-photos').getPublicUrl(path)
-        // 加時間戳當 query string，避免瀏覽器/CDN 快取到覆蓋前的舊照片
-        photoUrls.push(`${publicUrlData.publicUrl}?v=${Date.now()}`)
+        photoUrls.push(publicUrlData.publicUrl)
       }
 
       const patch = {
