@@ -1,5 +1,5 @@
 <script setup>
-import { ref, watch, onMounted } from 'vue'
+import { ref, computed, watch, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useSessionStore } from '@/stores/session'
 import { supabase } from '@/lib/supabase'
@@ -15,6 +15,9 @@ const units = ref([])
 const unitNameByCode = ref({})
 const loading = ref(false)
 const error = ref('')
+const employeeUnitNo = ref('')
+const employeeLookupError = ref('')
+const EMPLOYEE_ID_RE = /^(110|111)\d{3}$/
 
 async function loadUnits(newCheckNo) {
   units.value = []
@@ -39,11 +42,51 @@ function unitLabel(code) {
   return unitNameByCode.value[code] || code
 }
 
+// 盤點單位下拉只顯示與該員工所屬單位前 3 碼相同的單位（例如 L12 車輛廠員工只能選 L12 開頭的單位）
+const filteredUnits = computed(() => {
+  if (!employeeUnitNo.value) return []
+  const prefix = employeeUnitNo.value.slice(0, 3)
+  return units.value.filter((u) => u.slice(0, 3) === prefix)
+})
+
+async function lookupEmployeeUnit(id) {
+  employeeUnitNo.value = ''
+  employeeLookupError.value = ''
+  if (!EMPLOYEE_ID_RE.test(id)) return
+  const { data, error: fetchError } = await supabase
+    .from('employees')
+    .select('unitno')
+    .eq('keyno', id)
+    .maybeSingle()
+  if (fetchError) {
+    employeeLookupError.value = `查詢員工單位失敗：${fetchError.message}`
+    return
+  }
+  if (!data) {
+    employeeLookupError.value = '查無此員工編號'
+    return
+  }
+  employeeUnitNo.value = data.unitno
+}
+
 watch(checkNo, (newCheckNo) => {
   loadUnits(newCheckNo)
 })
 
+watch(employeeId, (newId) => {
+  lookupEmployeeUnit(newId.trim())
+})
+
+watch([filteredUnits, employeeUnitNo], () => {
+  if (!filteredUnits.value.includes(unit.value)) {
+    unit.value = ''
+  }
+})
+
 onMounted(async () => {
+  if (employeeId.value) {
+    lookupEmployeeUnit(employeeId.value.trim())
+  }
   const [{ data, error: fetchError }, { data: unitRows, error: unitError }] = await Promise.all([
     supabase
       .from('inventory_check_header')
@@ -66,17 +109,19 @@ onMounted(async () => {
   }
 })
 
-const EMPLOYEE_ID_RE = /^(110|111)\d{3}$/
-
 async function startCheck() {
   error.value = ''
   const id = employeeId.value.trim()
-  if (!id || !unit.value || !checkNo.value) {
-    error.value = '請填寫員工編號、盤點單號，並選擇盤點單位'
-    return
-  }
   if (!EMPLOYEE_ID_RE.test(id)) {
     error.value = '員工編號格式錯誤：需為 6 碼數字，且前三碼須為 110 或 111'
+    return
+  }
+  if (!employeeUnitNo.value) {
+    error.value = employeeLookupError.value || '查無此員工編號'
+    return
+  }
+  if (!checkNo.value || !unit.value) {
+    error.value = '請選擇盤點單號與盤點單位'
     return
   }
   loading.value = true
@@ -113,6 +158,8 @@ async function startCheck() {
           placeholder="111888"
         />
       </label>
+      <p v-if="employeeUnitNo" class="hint">所屬單位：{{ unitLabel(employeeUnitNo) }}</p>
+      <p v-else-if="employeeLookupError" class="error">{{ employeeLookupError }}</p>
 
       <label class="field">
         盤點單號
@@ -124,16 +171,18 @@ async function startCheck() {
         </select>
       </label>
 
-      <label class="field">
+      <label v-if="employeeUnitNo" class="field">
         盤點單位
         <select v-model="unit" :disabled="!checkNo">
           <option value="" disabled>請選擇盤點單位</option>
-          <option v-for="u in units" :key="u" :value="u">{{ unitLabel(u) }}</option>
+          <option v-for="u in filteredUnits" :key="u" :value="u">{{ unitLabel(u) }}</option>
         </select>
       </label>
 
       <p v-if="!headers.length" class="hint">目前沒有可選的盤點單，請先在管理端建立盤點底稿</p>
-      <p v-else-if="checkNo && !units.length" class="hint">這張底稿目前沒有任何需求單位資料</p>
+      <p v-else-if="employeeUnitNo && checkNo && !filteredUnits.length" class="hint">
+        這張底稿目前沒有符合您所屬單位的需求單位資料
+      </p>
       <p v-if="error" class="error">{{ error }}</p>
 
       <button type="button" :disabled="loading" @click="startCheck">
